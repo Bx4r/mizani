@@ -1,0 +1,21 @@
+{
+  "name": "mizani",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "node scripts/build.mjs && node scripts/local-server.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/domain.test.ts tests/pwa.test.ts tests/customization.test.ts tests/preferences.test.ts",
+    "check": "tsc --noEmit",
+    "preview": "node scripts/local-server.mjs",
+    "verify:dist": "node scripts/verify-dist.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.3"
+  }
+}

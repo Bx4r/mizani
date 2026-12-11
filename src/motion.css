@@ -1,0 +1,45 @@
+/* Spatial continuity, feedback and state indication. No perpetual decorative motion. */
+:root{--ease-out:cubic-bezier(.23,1,.32,1);--ease-in-out:cubic-bezier(.77,0,.175,1);--ease-drawer:cubic-bezier(.32,.72,0,1)}
+.has-motion-track{isolation:isolate}
+.motion-indicator{position:absolute;left:0;top:0;z-index:0;pointer-events:none;transform-origin:0 0;border-radius:var(--control-radius);background:var(--soft)}
+.has-motion-track>a,.has-motion-track>button,.has-motion-track>label,.has-motion-track>.weekday{position:relative;z-index:1}
+.motion-indicator[data-kind=rail]{background:#eef4f7;border-radius:12px}
+.sidebar nav[data-motion-moving] .nav-item.active{background:transparent}
+.motion-indicator[data-kind=dock]{border-radius:15px}
+.mobile-nav[data-motion-moving] a.active{background:transparent}
+.motion-indicator[data-kind=studio]{background:var(--surface);border:1px solid var(--line)}
+.customize-tabs[data-motion-moving] .custom-tab.active{background:transparent;border-color:transparent}
+.motion-indicator[data-kind=period]{background:var(--surface);border-radius:8px;box-shadow:0 2px 5px #172d400a}
+.segments[data-motion-moving] button.selected{background:transparent;box-shadow:none}
+.motion-indicator[data-kind=calendar]{background:var(--accent)}
+.calendar-grid[data-motion-moving] button.selected{background:transparent;border-color:transparent}
+.motion-indicator[data-kind=palette]{border-radius:50%;background:transparent;border:2px solid var(--accent);outline:3px solid var(--surface);outline-offset:-5px;z-index:2}
+.palette-options.has-motion-track .palette-option:has(input:checked) .palette-circle{outline-color:transparent}
+.palette-options.has-motion-track .palette-option:has(input:focus-visible) .palette-circle{outline-color:var(--accent)}
+button,.button,.icon-button,.quick-action{transition:transform 120ms var(--ease-out),background-color 150ms ease,border-color 150ms ease}
+button:active:not(:disabled),.button:active{transform:scale(.97)}
+.nav-item,.custom-tab,.mobile-nav a,.segments button{transition:color 150ms ease}
+.feature-option,.choice-option{transition:background-color 150ms ease,border-color 150ms ease}
+.setting-toggle input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;width:42px;height:25px;min-height:25px;border:1px solid var(--line);border-radius:20px;background:var(--line);padding:0;margin:0;transition:background-color 160ms ease,border-color 160ms ease}
+.setting-toggle input[type=checkbox]:before{content:'';position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:var(--surface);transform:translateX(0);transition:transform 160ms var(--ease-out)}
+.setting-toggle input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+.setting-toggle input[type=checkbox]:checked:before{transform:translateX(17px)}
+#toast{transition:opacity 180ms var(--ease-out),transform 180ms var(--ease-out)}
+dialog{opacity:0;transform:translateY(8px) scale(.97);transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out),display 160ms allow-discrete,overlay 160ms allow-discrete}
+dialog[open]{opacity:1;transform:translateY(0) scale(1);transition-duration:220ms}
+dialog:not([open]){pointer-events:none}
+dialog::backdrop{opacity:0;transition:opacity 160ms var(--ease-out),display 160ms allow-discrete,overlay 160ms allow-discrete}
+dialog[open]::backdrop{opacity:1}
+@starting-style{dialog[open]{opacity:0;transform:translateY(8px) scale(.97)}dialog[open]::backdrop{opacity:0}}
+@media(max-width:740px){dialog{transform:translateY(100%)}dialog[open]{transform:translateY(0);transition-duration:260ms;transition-timing-function:var(--ease-drawer)}@starting-style{dialog[open]{opacity:0;transform:translateY(100%)}}}
+@media(hover:hover) and (pointer:fine){.quick-action:hover,.preset-button:hover{transform:translateY(-1px)}}
+
+body,.appearance-preview,.preview-goal,.brand-mark{transition:background-color 180ms ease,color 180ms ease,border-color 180ms ease}
+
+:root[data-input=keyboard] *,:root[data-input=keyboard] *::before,:root[data-input=keyboard] *::after,:root[data-input=keyboard] dialog::backdrop{transition:none!important;animation:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after,dialog::backdrop{transition:none!important;animation:none!important}}
+:root[data-motion=reduced] *,:root[data-motion=reduced] *::before,:root[data-motion=reduced] *::after,:root[data-motion=reduced] dialog::backdrop{transition:none!important;animation:none!important}
+
+
+@media(prefers-reduced-motion:reduce){button:active,.button:active,.quick-action:hover,.preset-button:hover{transform:none!important}}
+:root[data-motion=reduced] button:active,:root[data-motion=reduced] .button:active,:root[data-motion=reduced] .quick-action:hover,:root[data-motion=reduced] .preset-button:hover{transform:none!important}

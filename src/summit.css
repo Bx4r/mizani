@@ -529,3 +529,52 @@ dialog::backdrop { background:#08142288; backdrop-filter:blur(5px) }
 @media(min-width:981px) {
   .welcome-form .feature-option:last-child:nth-child(odd) { grid-column:1/-1 }
 }
+
+/* Install and update controls */
+.install-app,.version-check,#update-rail:not([hidden]),#apply-update {
+  display:flex;align-items:center;gap:7px;
+}
+.install-app {
+  justify-content:center;min-height:44px;padding:0 14px;white-space:nowrap;
+  font-size:.91rem;font-weight:600;color:var(--accent);background:var(--soft);
+  border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);
+  border-radius:var(--control-radius);text-decoration:none;touch-action:manipulation;
+}
+.welcome-story .install-app {
+  position:absolute;left:clamp(24px,3vw,48px);top:clamp(24px,3vw,48px);
+  background:var(--highlight);color:#102339;border:0;
+}
+.version-check {justify-content:space-between;flex-wrap:wrap;margin-top:24px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:.86rem}
+.version-check button {min-height:42px}
+#update-rail {
+  position:fixed;z-index:100;direction:rtl;top:calc(93px + env(safe-area-inset-top));
+  left:max(18px,env(safe-area-inset-left));gap:0;
+  background:#122942;color:#fff;border:1px solid #ffffff30;border-radius:var(--control-radius);
+  box-shadow:0 7px 25px #06172b33;
+}
+#update-rail[hidden],#later-update[hidden]{display:none}
+#update-rail button {font:inherit;font-weight:600;color:inherit;background:transparent;min-height:44px;min-width:42px;border:0;margin:0;padding:0 14px;cursor:pointer;touch-action:manipulation}
+#update-rail #later-update {font:1.4rem Arial;padding:0;border-inline-start:1px solid #ffffff30}
+#apply-update svg {color:#ffcf81}
+#update-rail #apply-update:disabled {opacity:1;cursor:progress}
+#update-rail:focus-within {outline:2px solid var(--accent);outline-offset:3px}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduced]) #update-rail:not([hidden]) {animation:release-in .24s ease-out both}
+  :root:not([data-motion=reduced]) .install-app {transition:transform .16s ease,filter .16s ease}
+  :root:not([data-motion=reduced]) .install-app:active {transform:scale(.96)}
+}
+@keyframes release-in {from {opacity:0;transform:translateY(-8px)}}
+@media(hover:hover){.install-app:hover,#update-rail button:hover {filter:brightness(1.08);text-decoration:underline}}
+@media(max-width:1100px){.topbar:has(.install-app) .sync-chip {display:none}}
+@media(max-width:740px){
+ .welcome-story .install-app {top:17px;left:16px;min-height:40px}
+ .install-app {padding:0 10px;gap:5px;min-height:39px;font-size:.84rem}
+ .top-actions:has(.install-app){gap:5px}
+ #update-rail {top:calc(67px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));font-size:.88rem}
+}
+@media(max-width:383px){
+ .topbar:has(.install-app) .mobile-brand {font-size:0;gap:0}
+ .topbar:has(.install-app) .top-actions{gap:3px}
+ .topbar .install-app{padding:0 8px}
+}
+@media(max-width:345px){.topbar .install-app svg{display:none}}

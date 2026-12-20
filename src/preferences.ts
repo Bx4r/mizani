@@ -8,12 +8,13 @@ export const routeOptions=[['home','الرئيسية'],['weight','الوزن'],[
 export type Route=typeof routeOptions[number][0];
 export const palettes=[['gold','ذهبي','#936318','#e5bd75'],['navy','كحلي','#243f70','#a8c4f0'],['blue','أزرق','#2555a1','#a9c8ff'],['plum','بنفسجي','#6c4085','#d9b5ed'],['rose','وردي','#963e63','#f3b6cf'],['sand','رملي','#805b2b','#e4c394']] as const;
 export type Preferences={
+ scenery?:'auto'|'sunset'|'coast'|'dusk'|'plain';
  accent:typeof palettes[number][0];density:'comfortable'|'compact';font:'plex'|'system'|'tahoma'|'arial';fontSize:'normal'|'large';corners:'soft'|'square';
  reducedMotion:boolean;motivation:boolean;homeOrder:HomeCard[];hiddenCards:HomeCard[];quickActions:QuickAction[];mobileNav:Route[];startPage:Route;
  chartRange:7|30|90|365|0;chartAverage:boolean;chartGoal:boolean;waterStep:250|500;
 };
 export function defaultPreferences():Preferences{return {
- accent:'gold',density:'comfortable',font:'plex',fontSize:'normal',corners:'soft',reducedMotion:false,motivation:true,
+ scenery:'auto',accent:'gold',density:'comfortable',font:'plex',fontSize:'normal',corners:'soft',reducedMotion:false,motivation:true,
  homeOrder:['goal','forecast','stats','graph','weekly','milestones','calories','habits','food'],hiddenCards:['weekly','milestones'],quickActions:['weight'],mobileNav:['home','weight','reports','customize','settings'],startPage:'home',
  chartRange:30,chartAverage:true,chartGoal:false,waterStep:250
 };}
@@ -23,6 +24,7 @@ export function validatePreferences(input:unknown):Preferences{
  if(!input||typeof input!=='object')throw Error('خيارات العرض غير صالحة');const p=input as Preferences;
  const cards=cardOptions.map(x=>x[0]),routes=routeOptions.map(x=>x[0]);
  if(Array.isArray(p.mobileNav)&&p.mobileNav.length>5)throw Error('اختر خمس وجهات كحد أقصى لقائمة الجوال');
+ if(p.scenery!==undefined&&!includes(['auto','sunset','coast','dusk','plain'],p.scenery))throw Error('منظر البطاقة غير صالح');
  if(!includes(palettes.map(x=>x[0]),p.accent)||!includes(['comfortable','compact'],p.density)||!includes(['plex','system','tahoma','arial'],p.font)||!includes(['normal','large'],p.fontSize)||!includes(['soft','square'],p.corners)||
  ![p.reducedMotion,p.motivation,p.chartAverage,p.chartGoal].every(x=>typeof x==='boolean')||!includes([7,30,90,365,0],p.chartRange)||!includes([250,500],p.waterStep)||!includes(routes,p.startPage)||
  !validList(p.homeOrder,cards,cards.length)||!validList(p.hiddenCards,cards)||!validList(p.quickActions,actionOptions.map(x=>x[0]))||!validList(p.mobileNav,routes,2,5)||!p.mobileNav.includes('home')||!p.mobileNav.includes('settings'))throw Error('خيارات العرض غير صالحة');

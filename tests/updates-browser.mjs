@@ -43,7 +43,8 @@ try{
   const link=page.locator('.install-app');
   assert.equal(await link.count(),ext?1:0);
   if(ext){
-   assert.equal(await link.getAttribute('href'),'https://github.com/Bx4r/mizani/releases/latest/download/Mizani.'+ext);
+   const file=ext==='exe'?'Mizani-Setup.exe':'Mizani.apk';
+   assert.equal(await link.getAttribute('href'),'https://github.com/Bx4r/mizani/releases/latest/download/'+file);
    await page.screenshot({path:'qa/welcome-'+pf+'.png'});
    await onboard(page);await page.evaluate(()=>document.fonts.ready);
    for(const width of pf==='Android'?[320,350,390,430,740]:[741,821,980,1000,1090,1130,1300]){
@@ -54,9 +55,9 @@ try{
     assert(s[1]<=width+1,JSON.stringify(s));
     if(width===390||width===1300||width===320)await page.screenshot({path:'qa/install-'+width+'.png'});
    }
-   await page.route('https://github.com/**',r=>r.fulfill({body:'Mizani',headers:{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename=Mizani.'+ext}}));
+   await page.route('https://github.com/**',r=>r.fulfill({body:'Mizani',headers:{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename='+file}}));
    const [d]=await Promise.all([page.waitForEvent('download'),link.click()]);
-   assert.equal(d.suggestedFilename(),'Mizani.'+ext);assert(page.url().startsWith(url));
+   assert.equal(d.suggestedFilename(),file);assert(page.url().startsWith(url));
   }
   console.log('PASS',pf,ext||'no install');await ctx.close();
  }
@@ -67,6 +68,7 @@ try{
  const p2=await ctx.newPage();await p2.goto(url+'/#settings');await p2.locator('#profile-form [name=name]').fill('لم أحفظ بعد');
  await p.goto(url+'/#settings');
  await p.locator('#check-version').waitFor();
+ assert.equal(await p.locator('#windowCloseMode').count(),0);
  assert(!await p.locator('#apply-update').isVisible());
  phase='second';
  await p.locator('#check-version').click();

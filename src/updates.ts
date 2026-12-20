@@ -7,7 +7,8 @@ const windows=location.hostname==='mizani.local';
 const native=windows||android;
 const host=window as Window & {
   MizaniAndroid?:{update:(version:string)=>void};
-  chrome?:{webview?:{postMessage:(message:string)=>void}};
+  __mizaniExitOnClose?:boolean;
+  chrome?:{webview?:{postMessage:(message:string)=>void;addEventListener?:(name:'message',callback:(e:MessageEvent)=>void)=>void}};
   mizaniProgress?:(percent:number)=>void;
 };
 const download='<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>';
@@ -22,13 +23,13 @@ export function placeInstall(){
  const win=platform?/^Windows$/i.test(platform):/Windows NT/i.test(ua)||/^Win(32|64)$/i.test(navigator.platform);
  const slot=document.querySelector('.top-actions,.welcome-story');
  if(!slot||(!win&&!apk)||slot.querySelector('.install-app'))return;
- const file=apk?'Mizani.apk':'Mizani.exe';
+ const file=apk?'Mizani.apk':'Mizani-Setup.exe';
  const link=document.createElement('a');
  link.className='install-app';
  link.href=site+'latest/download/'+file;
  link.rel='noreferrer';
  link.download=file;
- link.title=apk?'تثبيت ميزاني لأندرويد (APK)':'تثبيت ميزاني لويندوز (EXE)';
+ link.title=apk?'تثبيت ميزاني لأندرويد (APK)':'تحميل مثبّت ميزاني لويندوز';
  link.setAttribute('aria-label',link.title);
  link.innerHTML=download+'تثبيت';
  link.addEventListener('click',event=>{
@@ -36,8 +37,39 @@ export function placeInstall(){
  });
  slot.append(link);
 }
+let exitOnClose=host.__mizaniExitOnClose===true;
+function closeHint(){
+ return exitOnClose?'ينتهي تشغيل ميزاني عند إغلاق النافذة.':'يبقى ميزاني بجانب الساعة. افتح الاختصار للعودة إلى نفس النافذة.';
+}
+function desktopSettings(){
+ if(!windows||typeof host.__mizaniExitOnClose!=='boolean')return '';
+ return '<div class="version-check close-mode"><div><label for="windowCloseMode">عند إغلاق النافذة</label>'+
+  '<p id="closeModeHint" aria-live="polite">'+closeHint()+'</p></div>'+
+  '<select id="windowCloseMode" aria-describedby="closeModeHint">'+
+  '<option value="background"'+(!exitOnClose?' selected':'')+'>الاستمرار في الخلفية</option>'+
+  '<option value="exit"'+(exitOnClose?' selected':'')+'>إغلاق ميزاني تمامًا</option></select></div>';
+}
+function watchCloseMode(){
+ const bridge=host.chrome?.webview;
+ if(!windows||!bridge||typeof host.__mizaniExitOnClose!=='boolean')return;
+ bridge.addEventListener?.('message',({data})=>{
+   if(data?.op!=='closeMode'||typeof data.exit!=='boolean')return;
+   exitOnClose=data.exit;
+   const input=document.querySelector<HTMLSelectElement>('#windowCloseMode');
+   if(input)input.value=exitOnClose?'exit':'background';
+   const hint=document.querySelector('#closeModeHint');
+   if(hint)hint.textContent=closeHint();
+   if(data.saved===false)toast('تعذّر حفظ اختيار الإغلاق');
+ });
+ document.addEventListener('change',event=>{
+   const select=event.target;
+   if(select instanceof HTMLSelectElement&&select.id==='windowCloseMode')
+     bridge.postMessage(select.value==='exit'?'close:exit':'close:background');
+ });
+ bridge.postMessage('close:read');
+}
 export function updateSettings(){
- return '<div class="version-check"><span>ميزاني <bdi>'+release+'</bdi></span><button type="button" class="text-button" id="check-version">التحقق من التحديثات</button></div>';
+ return desktopSettings()+'<div class="version-check"><span>ميزاني <bdi>'+release+'</bdi></span><button type="button" class="text-button" id="check-version">التحقق من التحديثات</button></div>';
 }
 function newer(v:string){
  if(!/^(0|[1-9]\d{0,4})(\.(0|[1-9]\d{0,4})){2}$/.test(v))return false;
@@ -47,6 +79,7 @@ function newer(v:string){
 }
 export function initUpdates(notify:typeof toast,dirty:()=>boolean,flush:()=>Promise<void>){
  toast=notify;
+ watchCloseMode();
  const rail=document.createElement('div');
  rail.id='update-rail';
  rail.dir='rtl';

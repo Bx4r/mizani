@@ -578,3 +578,9 @@ dialog::backdrop { background:#08142288; backdrop-filter:blur(5px) }
  .topbar .install-app{padding:0 8px}
 }
 @media(max-width:345px){.topbar .install-app svg{display:none}}
+
+.close-mode {gap:12px 20px}
+.close-mode>div {flex:1 1 210px}
+.close-mode label {color:var(--text);font-size:.96rem;font-weight:600}
+.close-mode p {margin:4px 0 0;line-height:1.65}
+.close-mode select {flex:0 1 auto;max-width:100%;min-height:44px;width:auto;font-size:.91rem}

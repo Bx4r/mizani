@@ -11,7 +11,7 @@ export type Preferences={
  scenery?:'auto'|'sunset'|'coast'|'dusk'|'plain';
  accent:typeof palettes[number][0];density:'comfortable'|'compact';font:'plex'|'system'|'tahoma'|'arial';fontSize:'normal'|'large';corners:'soft'|'square';
  reducedMotion:boolean;motivation:boolean;homeOrder:HomeCard[];hiddenCards:HomeCard[];quickActions:QuickAction[];mobileNav:Route[];startPage:Route;
- chartRange:7|30|90|365|0;chartAverage:boolean;chartGoal:boolean;waterStep:250|500;
+ chartRange:7|30|90|365|0;chartSixMonths?:true;chartAverage:boolean;chartGoal:boolean;waterStep:250|500;
 };
 export function defaultPreferences():Preferences{return {
  scenery:'auto',accent:'gold',density:'comfortable',font:'plex',fontSize:'normal',corners:'soft',reducedMotion:false,motivation:true,
@@ -26,9 +26,16 @@ export function validatePreferences(input:unknown):Preferences{
  if(Array.isArray(p.mobileNav)&&p.mobileNav.length>5)throw Error('اختر خمس وجهات كحد أقصى لقائمة الجوال');
  if(p.scenery!==undefined&&!includes(['auto','sunset','coast','dusk','plain'],p.scenery))throw Error('منظر البطاقة غير صالح');
  if(!includes(palettes.map(x=>x[0]),p.accent)||!includes(['comfortable','compact'],p.density)||!includes(['plex','system','tahoma','arial'],p.font)||!includes(['normal','large'],p.fontSize)||!includes(['soft','square'],p.corners)||
- ![p.reducedMotion,p.motivation,p.chartAverage,p.chartGoal].every(x=>typeof x==='boolean')||!includes([7,30,90,365,0],p.chartRange)||!includes([250,500],p.waterStep)||!includes(routes,p.startPage)||
+ ![p.reducedMotion,p.motivation,p.chartAverage,p.chartGoal].every(x=>typeof x==='boolean')||!includes([7,30,90,365,0],p.chartRange)||(p.chartSixMonths!==undefined&&p.chartSixMonths!==true)||!includes([250,500],p.waterStep)||!includes(routes,p.startPage)||
  !validList(p.homeOrder,cards,cards.length)||!validList(p.hiddenCards,cards)||!validList(p.quickActions,actionOptions.map(x=>x[0]))||!validList(p.mobileNav,routes,2,5)||!p.mobileNav.includes('home')||!p.mobileNav.includes('settings'))throw Error('خيارات العرض غير صالحة');
  return structuredClone(p);
+}
+// v3.1 rejects unfamiliar chartRange values on import. Keep its annual
+// fallback in the backup and make the six-month view an optional preference.
+export const chartPeriod=(p:Preferences)=>p.chartRange===365&&p.chartSixMonths?180:p.chartRange;
+export function setChartPeriod(p:Preferences,period:number){
+ if(period===180){p.chartRange=365;p.chartSixMonths=true;}
+ else {p.chartRange=period as Preferences['chartRange'];delete p.chartSixMonths;}
 }
 export const preferences=(d:Data):Preferences=>d.preferences?structuredClone(d.preferences):defaultPreferences();
 export function moveItem<T>(items:readonly T[],key:T,direction:-1|1):T[]{const out=[...items],from=out.indexOf(key),to=from+direction;if(from>=0&&to>=0&&to<out.length)[out[from],out[to]]=[out[to],out[from]];return out;}

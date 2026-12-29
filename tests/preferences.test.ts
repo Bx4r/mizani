@@ -33,12 +33,29 @@ test('Disabled features cannot leak through cards, shortcuts, mobile links or st
  f.forecast=false;assert(!visibleCards(p,f).includes('forecast'));p.hiddenCards=['goal'];assert(!visibleCards(p,f).includes('goal'));
  f.calories=true;assert(visibleActions(p,f).includes('food'));assert.equal(landingRoute(p,f),'food');
 });
-test('Milestones use approved weights, support weight gain and never invent progress',()=>{
- const d=fixture();assert.equal(milestones(d,'2026-10-12').current,0);
- d.weights=[{id:'w',date:'2026-10-01',time:'08:00',kg:90,note:''}];ensureDay(d,'2026-10-01').approved='w';
- assert.equal(milestones(d,'2026-10-12').current,50);assert.equal(milestones(d,'2026-09-01').current,0);
- d.profile!.startWeight=60;d.profile!.goal=80;d.weights[0].kg=70;assert.equal(milestones(d,'2026-10-12').current,50);
- d.profile!.goal=60;assert.equal(milestones(d,'2026-10-12').current,100);
+test('Milestones follow only approved readings and respond to changed goals',()=>{
+ const d=fixture(),end='2026-10-12',progress=()=>milestones(d,end);
+ assert.equal(progress().status,'empty');
+ const record=(date:string,kg:number,id:string)=>{
+  d.weights.push({id,date,time:'08:00',kg,note:''});
+  ensureDay(d,date).approved=id;
+ };
+ record('2026-10-01',90,'first');
+ assert.equal(progress().current,0);
+ record('2026-10-08',85,'last');
+ d.weights.unshift({id:'unapproved',date:'2026-10-08',time:'10:00',kg:70,note:''});
+ const original=structuredClone(d.weights);
+ assert.equal(progress().current,50);
+ assert.deepEqual(progress().marks.map(m=>m.kg),[87.5,85,82.5,80]);
+ assert.equal(milestones(d,'2026-09-01').current,null);
+ d.profile!.goal=90;assert.equal(progress().status,'same');
+ d.profile!.goal=0;assert.equal(progress().status,'invalid');
+ d.profile!.goal=95;assert.equal(progress().current,0);
+ assert.deepEqual(d.weights,original);
+ record('2026-10-09',92.5,'gain');
+ assert.equal(progress().current,50);
+ record(end,96,'beyond');assert.equal(progress().current,100);
+ assert.equal(progress().remaining,0);
 });
 test('Goal line is optional, includes the actual target and leaves observations unchanged',()=>{
  const d=fixture();d.weights=[{id:'w',date:'2026-10-01',time:'08:00',kg:99,note:''}];ensureDay(d,'2026-10-01').approved='w';const before=structuredClone(d);

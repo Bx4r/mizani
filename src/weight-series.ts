@@ -44,3 +44,31 @@ export function scaleFor(values:number[]){
  const ticks=Array.from({length:Math.round((top-bottom)/step)+1},(_,i)=>bottom+step*i);
  return {ticks,y:(kg:number)=>94-88*(kg-bottom)/(top-bottom)};
 }
+
+export function periodReadings(d:Data,end:string,span:number){
+ const from=rangeStart(end,span);
+ const history=approved(d).filter(w=>w.date<=end);
+ const current=history.filter(w=>w.date>=from);
+ const start=from||current[0]?.date||end;
+ const length=1+Math.round((Date.parse(end)-Date.parse(start))/86400000);
+ const prevStart=shift(start,-length),prevEnd=shift(start,-1);
+ const previous=span?history.filter(w=>w.date>=prevStart&&w.date<start):[];
+ const first=current[0],last=current.at(-1);
+ const count=d.weights.filter(w=>w.date>=from&&w.date<=end).length;
+ const change=current.length>1?last!.kg-first.kg:null;
+ const average=(items:typeof current)=>items.length?items.reduce((s,w)=>s+w.kg,0)/items.length:null;
+ const nowMean=average(current),prevMean=average(previous);
+ const gap=current.length>=2&&previous.length>=2?nowMean!-prevMean!:null;
+ return {start,end,length,current,previous,prevStart,prevEnd,first,last,count,change,nowMean,prevMean,gap,latest:history.at(-1)};
+}
+
+export type ReadingPeriod=ReturnType<typeof periodReadings>;
+export function pairedReadings(period:ReadingPeriod){
+ const {current,previous,length}=period;
+ const now=new Map(current.map(w=>[w.date,w]));
+ const before=new Map(previous.map(w=>[shift(w.date,length),w]));
+ return [...new Set([...now.keys(),...before.keys()])].sort().map(date=>({
+   date,prevDate:shift(date,-length),now:now.get(date),previous:before.get(date)
+ }));
+}
+

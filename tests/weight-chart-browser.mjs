@@ -155,7 +155,7 @@ try{
  await page.locator('#preferences-form').waitFor();
  assert.equal(await page.locator('[name=chartRange]').inputValue(),'180');
  await go('weight');
- assert.equal(await panel.locator('[aria-pressed=true]').getAttribute('data-value'),'180');
+ assert.equal(await panel.locator('[data-action=range][aria-pressed=true]').getAttribute('data-value'),'180');
  assert(await panel.locator('#plot-goal').isChecked());
  assert.deepEqual((await read()).data.weights,saved.data.weights);
  assert.deepEqual(errors,[]);

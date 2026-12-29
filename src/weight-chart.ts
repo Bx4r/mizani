@@ -1,4 +1,5 @@
-import {chartRanges,scaleFor,weightSeries} from './weight-series.ts';
+import {comparison,connectComparison,summary} from './weight-period.ts';
+import {chartRanges,scaleFor,weightSeries,periodReadings} from './weight-series.ts';
 import {type Data} from './domain.ts';
 import {button,dateLabel,dateText,empty,esc,icon,n} from './ui.ts';
 
@@ -24,16 +25,25 @@ export function readingDetails(d:Data,id:string|undefined,moving:boolean){
  ${w.note?`<p>${esc(w.note)}</p>`:''}${button('تعديل القراءة','weight-edit','button',`data-id="${esc(w.id)}"`)}</div>`;
 }
 
-export function chartPanel(d:Data,date:string,span:number,moving:boolean,goal:boolean,page:'home'|'weight'|'reports'){
+export function chartPanel(d:Data,date:string,span:number,moving:boolean,goal:boolean,page:'home'|'weight'|'reports',compare=false){
+ const period=page==='home'?null:periodReadings(d,date,span);
+ const target=goal?d.profile?.goal:undefined;
+ const comparing=compare&&period&&span!==0;
+ const views=period&&span?`<div class="period-switch" role="group" aria-label="طريقة العرض">
+  ${button(icon('chart')+' الاتجاه','chart-view','','data-value="trend" aria-pressed="'+!comparing+'"')}
+  ${button(icon('change')+' مقارنة','chart-view','','data-value="compare" aria-pressed="'+!!comparing+'"')}
+ </div>`:'';
  const title=page==='weight'?'تطور الوزن':'اتجاه الوزن';
  const controls=chartRanges.map(([v,label])=>button(label,'range',span===v?'selected':'',`data-value="${v}" aria-pressed="${span===v}"`)).join('');
  return `<section class="panel trend-panel" aria-label="${title}">
   <div class="trend-header"><h2>${icon('chart')}${title}</h2>
-  ${page==='home'?`<a href="#weight" class="text-button">سجل الوزن ${icon('arrow')}</a>`:page==='weight'?button(icon('plus')+' تسجيل قراءة','weight-add','text-button'):''}</div>
+  ${page==='home'?`<a href="#weight" class="text-button">سجل الوزن ${icon('arrow')}</a>`:button(icon('plus')+' تسجيل وزن','weight-add','button summary-add','type="button"')}</div>
   <div class="segments trend-filters" role="group" aria-label="فترة الرسم">${controls}</div>
-  <div class="trend-body private-value">${weightChart(d,date,span,moving,goal)}</div>
+  ${period?summary(period,target):''}
+  ${views}
+  <div class="trend-body private-value">${comparing?comparison(period,target):weightChart(d,date,span,moving,goal)}</div>
   <div class="trend-options">
-   <label><input type="checkbox" id="moving" ${moving?'checked':''}>متوسط 7 أيام</label>
+   <label ${comparing?'hidden':''}><input type="checkbox" id="moving" ${moving?'checked':''}>متوسط 7 أيام</label>
    <label><input type="checkbox" id="plot-goal" ${goal?'checked':''}>خط الهدف${goal&&d.profile?`<b class="private-value">${kg(d.profile.goal)}</b>`:''}</label>
   </div>
  </section>`;
@@ -104,6 +114,8 @@ export function connectChart(privateMode:boolean,selectedId?:string){
  const body=document.querySelector<HTMLElement>('.trend-body');
  if(!body)return;
  body.toggleAttribute('inert',privateMode);
+ const pair=body.querySelector<HTMLElement>('.pair-plot');
+ if(pair&&!privateMode)return connectComparison(pair);
  const plot=body.querySelector<SVGSVGElement>('.trend-points');
  if(!plot||privateMode)return;
  const dots=[...plot.querySelectorAll<SVGCircleElement>('circle[data-index]')];

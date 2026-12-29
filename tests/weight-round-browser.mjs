@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
+import {mkdir} from 'node:fs/promises';
+import {shift} from '../src/domain.ts';
+
+const {chromium}=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
+const base=process.env.MIZANI_URL||'http://127.0.0.1:4173';
+const dir=process.env.CHART_SHOTS||'qa/round1';
+await mkdir(dir,{recursive:true});
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH});
+const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,colorScheme:'light',reducedMotion:'reduce'});
+const page=await context.newPage(),errors=[];
+page.setDefaultTimeout(5500);
+page.on('pageerror',e=>errors.push(e.message));
+page.on('request',req=>{if(/^https?:/.test(req.url())&&new URL(req.url()).origin!==base)errors.push(req.url());});
+const get=s=>page.locator(s),panel=get('.trend-panel'),form=get('#weight-form');
+const click=s=>get(s).first().click();
+const add=()=>click('.trend-header [data-action=weight-add]');
+const submit=()=>click('#weight-form button[type=submit]');
+const route=async name=>{
+ await page.goto(base+'/#'+name);
+ await page.waitForFunction(k=>document.documentElement.dataset.route===k,name);
+};
+const shot=async (name,locator=panel)=>{
+ await page.evaluate(()=>document.fonts.ready);
+ await locator.screenshot({path:dir+'/'+name+'.png',animations:'disabled',style:'.mobile-nav,.skip-link,#toast{visibility:hidden!important}'});
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'document overflow '+name);
+ assert(await locator.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'overflow '+name);
+};
+const state=async seed=>page.evaluate(async seed=>{
+ const db=await new Promise((resolve,reject)=>{
+  const r=indexedDB.open('mizani',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+ });
+ try{
+  return await new Promise((resolve,reject)=>{
+   const tx=db.transaction('state',seed?'readwrite':'readonly'),store=tx.objectStore('state'),r=store.get('current');
+   r.onsuccess=()=>{
+    if(!seed)return;
+    Object.assign(r.result.data,seed);r.result.revision=37;
+    store.put(r.result,'current');
+   };
+   tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);
+  });
+ }finally{db.close();}
+},seed);
+try{
+ await page.goto(base);
+ await click('[data-action=weight-only]');
+ await click('#features-form button[type=submit]');
+ for(const [key,v] of Object.entries({name:'تجربة',startWeight:'79.5',goal:'76.5'}))await get('#profile-form [name='+key+']').fill(v);
+ await click('#profile-form button[type=submit]');
+ await panel.waitFor();
+ await route('weight');
+ const end=await get('.date-picker input').first().inputValue();
+ const weights=[],days=[];
+ for(let i=0;i<60;i++){
+  if([2,8,12,15,23,31,36,41,48,52].includes(i))continue;
+  const date=shift(end,-i),id='log'+i;
+  const kg=Number((77.4+.035*i+.26*Math.sin(i*.73)+.17*Math.cos(i*.3)).toFixed(1));
+  weights.push({id,date,time:'08:00',kg,note:''});
+  days.push({date,approved:id,tdee:0,target:0,complete:false,water:0,steps:0,note:''});
+ }
+ weights.push({...weights[0],time:'13:00',kg:85.5,id:'unstarred'});
+ const old=await state({weights,days});
+ await page.reload();
+ await click('[data-action=chart-view][data-value=compare]');
+ await get('#plot-goal').check();
+ await shot('phone');
+ await page.setViewportSize({width:1440,height:1080});
+ await shot('desktop');
+ await page.screenshot({path:dir+'/page.png',animations:'disabled',fullPage:false});
+ await page.setViewportSize({width:320,height:760});
+ await click('[data-action=range][data-value="7"]');
+ await shot('small');
+ await add();
+ await click('#weight-form [data-use]');
+ await click('[data-action=weight-step][data-value="0.1"]');
+ await page.setViewportSize({width:390,height:870});
+ await shot('quick',get('#modal'));
+ await click('#modal [data-action=close]');
+ console.log('Layouts captured');
+ const plot=get('.pair-plot'),tip=get('#pair-tip');
+ assert.equal(await plot.getAttribute('aria-valuemax'),'7');
+ assert.equal(await get('.period-values>div:last-child strong').innerText(),'7');
+ assert.match(await get('.period-values').innerText(),/6 من 7/);
+ assert(!/85.5/.test(await panel.innerText()));
+ await plot.focus();await page.keyboard.press('End');await page.keyboard.press('ArrowLeft');
+ assert.match(await tip.innerText(),/بلا قياس/);
+ assert.match(await plot.getAttribute('aria-valuetext'),/السابقة/);
+ await click('[data-scrub="-1"]');
+ assert.match(await tip.locator('span').first().innerText(),/بلا قياس/);
+ await plot.tap({position:{x:1,y:56}});
+ assert.equal(await plot.getAttribute('aria-valuenow'),'1');
+ await click('[data-action=privacy]');
+ assert(await get('.trend-body').evaluate(el=>el.inert));
+ await click('[data-action=privacy]');
+ await click('[data-action=range][data-value="0"]');
+ assert.equal(await get('.pair-plot').count(),0);
+ assert.equal(await get('.trend-mean').count(),1);
+ await route('reports');await click('[data-action=range][data-value="30"]');
+ await plot.waitFor();
+ await page.emulateMedia({colorScheme:'dark'});
+ await page.setViewportSize({width:390,height:844});
+ await shot('dark');
+ await route('home');
+ assert.equal(await get('.pair-plot,.calorie-panel').count(),0);
+ assert.equal(await get('.trend-mean').count(),1);
+ assert.deepEqual(await state(),old);
+ console.log('PASS: actual count, missing days, touch and keyboard, privacy, existing graph and weight-only routes');
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ await context.setOffline(true);
+ const response=await page.reload();assert(response.fromServiceWorker());
+ await route('weight');await plot.waitFor();
+ await add();
+ await click('[data-set-date="'+shift(end,-1)+'"]');
+ assert.equal(await form.locator('[name=date]').inputValue(),shift(end,-1));
+ await form.locator('[name=kg]').fill('78.9');
+ await form.locator('[name=time]').fill('11:45');
+ assert.match(await form.locator('button[type=submit]').innerText(),/78.9/);
+ await form.evaluate(f=>{f.requestSubmit();f.requestSubmit();});
+ await get('#toast .undo-log').waitFor();
+ const written=await state();
+ assert.equal(written.data.weights.length,weights.length+1);
+ assert.equal(written.data.weights.at(-1).date,shift(end,-1));
+ assert.equal(written.data.days[1].approved,written.data.weights.at(-1).id);
+ await click('#toast .undo-log');
+ await get('#toast .undo-log').waitFor({state:'detached'});
+ assert.deepEqual(await state(),old);
+ await add();
+ await form.locator('[name=kg]').fill(String(weights[0].kg));
+ await form.locator('[name=time]').fill('08:00');
+ await submit();
+ assert.match(await form.locator('.form-error').innerText(),/محفوظ/);
+ assert.deepEqual(await state(),old);
+ await form.locator('[name=time]').fill('18:15');
+ await submit();
+ assert.match(await form.locator('.form-error').innerText(),/تأكّد/);
+ await form.locator('[name=repeat]').check();await submit();
+ await get('#toast .undo-log').waitFor();
+ await click('.log-actions .undo-log');
+ await get('#toast .undo-log').waitFor({state:'detached'});
+ assert.deepEqual(await state(),old);
+ await click('[data-action=weight-edit][data-id=log0]');
+ await form.locator('[name=kg]').fill('78.2');await submit();
+ await get('#toast .undo-log').waitFor();
+ assert.equal((await state()).data.weights[0].kg,78.2);
+ await click('#toast .undo-log');await get('#toast .undo-log').waitFor({state:'detached'});
+ assert.deepEqual(await state(),old);
+ await page.reload();await plot.waitFor();
+ assert.deepEqual(await state(),old);
+ assert.deepEqual(errors,[]);
+ console.log('PASS: offline reload, persisted view, change date, double submit, duplicate guards, edit, undo, data and original order');
+}catch(e){
+ console.log(page.url(),errors);await page.screenshot({path:dir+'/failure.png'});throw e;
+}finally{await browser.close();}

@@ -75,4 +75,23 @@ export function merge(base:Data,local:Data,remote:Data,choices:Record<string,'lo
 }
 export function csv(rows:unknown[][]):string {return '\uFEFF'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n');}
 
-export function weightProgress(d:Data,end:string){const p=d.profile;if(!p)return {current:0,marks:[] as number[]};const w=currentWeight(d,end)??p.startWeight;const current=p.startWeight===p.goal?100:Math.max(0,Math.min(100,(w-p.startWeight)/(p.goal-p.startWeight)*100));return {current,marks:[25,50,75,100]};}
+export function weightProgress(d:Data,end:string){
+ const readings=approved(d).filter(w=>w.date<=end);
+ const first=readings[0],last=readings.at(-1),goal=d.profile?.goal;
+ const empty={first,last,current:null,marks:[],remaining:null} as const;
+ if(goal===undefined||!Number.isFinite(goal)||goal<25||goal>400)return {...empty,status:'invalid' as const};
+ if(!first||!last)return {...empty,status:'empty' as const};
+ const span=goal-first.kg;
+ if(!span)return {...empty,status:'same' as const};
+ const direction=Math.sign(span);
+ const remaining=Math.max(0,(goal-last.kg)*direction);
+ const fraction=(last.kg-first.kg)/span;
+ // Compare against the actual thresholds, not the displayed percentage.
+ const marks=[25,50,75,100].map(percent=>{
+  const kg=percent===100?goal:Number((first.kg+span*percent/100).toFixed(10));
+  const left=Math.max(0,(kg-last.kg)*direction);
+  return {percent,kg,left};
+ });
+ const current=remaining===0?100:Math.max(0,Math.min(99.9,Math.floor(fraction*1000+1e-9)/10));
+ return {first,last,current,marks,remaining,status:'ready' as const};
+}
